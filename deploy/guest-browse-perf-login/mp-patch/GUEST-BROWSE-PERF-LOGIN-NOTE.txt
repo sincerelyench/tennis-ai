@@ -1,0 +1,5 @@
+ZQ-176 · 访客可看排行榜/教练；登录仅账号密码；SSR 并行加速
+
+Apply: bash deploy/guest-browse-perf-login/scripts/apply-on-server.sh /opt/tennis-ai
+
+网页/APK/IPA 同源。小程序 web-view 跟现网；本地 mp-weixin 一般不用改。
