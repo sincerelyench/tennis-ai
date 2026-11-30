@@ -1,0 +1,6 @@
+ZQ-177 · 网页教练 Tab + 全场视频分析入口
+
+底栏「教练」→ 卡片「全场视频分析」→ /analysis/match（比赛录制）
+对话指导 / 视频指导（挥拍）仍在教练页子 tab。
+
+Apply: bash deploy/web-coach-fullmatch-analysis/scripts/apply-on-server.sh /opt/tennis-ai
