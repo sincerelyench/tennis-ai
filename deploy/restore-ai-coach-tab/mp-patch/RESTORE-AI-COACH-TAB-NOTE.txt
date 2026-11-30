@@ -1,0 +1,8 @@
+ZQ-175 · 恢复底栏「教练」Tab（网页/APK/IPA 同源 H5）
+
+- 底栏顺序（分析隐藏时）：约球 · 排行榜 · 教练 · 我的
+- 教练页子 tab：对话指导 + 视频指导（均可用）
+- AI 显示名：AI 教练；页内标注 AI生成
+- 独立「分析」底栏 tab 仍由 SHOW_ANALYSIS_TAB 控制（默认隐藏）
+
+Apply: bash deploy/restore-ai-coach-tab/scripts/apply-on-server.sh /opt/tennis-ai
