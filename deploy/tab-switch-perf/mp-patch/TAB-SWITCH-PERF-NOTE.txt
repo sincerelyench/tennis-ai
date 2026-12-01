@@ -1,0 +1,5 @@
+ZQ-178: 底栏 Tab 改为 H5 soft-nav（去掉微信里每次 location.assign 硬跳）。
+排行榜/约球仍是 web-view → 同源 H5，无原生页改动。
+本机：强制关掉小程序 → 清缓存并编译 → 重新登录进 pages/web。
+路径偏好：/Users/yanqing/Downloads/mp-weixin
+验证：微信里切 Tab 不应整页白屏重载；底栏有 data-nav-mode="soft"。
