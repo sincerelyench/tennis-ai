@@ -1,0 +1,13 @@
+# ZQ-178 surgical target inside components/friends-view.tsx
+#
+# BEFORE (directoryCount re-triggers ladder after every remount):
+#   useEffect(() => {
+#     if (!cityReady) return;
+#     void refreshLadder();
+#   }, [format, cityId, cityReady, directoryCount]);
+#
+# AFTER (city/format only — SSR rows already painted; directory is independent):
+#   useEffect(() => {
+#     if (!cityReady) return;
+#     void refreshLadder();
+#   }, [format, cityId, cityReady]);
