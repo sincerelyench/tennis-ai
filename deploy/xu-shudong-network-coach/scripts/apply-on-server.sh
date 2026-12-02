@@ -107,7 +107,12 @@ print("SANITY_OK")
 PY
 
 echo "==> Seed 许曙东 (auth + publish; no other users)"
-run_as_tennis "cd '$ROOT' && set -a && [[ -f ./.env ]] && . ./.env; set +a && node scripts/seed-xu-shudong.cjs --write-creds='$CREDS_OUT'" \
+SEED_ARGS=(--write-creds="$CREDS_OUT")
+if [[ -n "${XU_SHUDONG_PASSWORD:-}" ]]; then
+  SEED_ARGS+=(--password="$XU_SHUDONG_PASSWORD")
+fi
+# shellcheck disable=SC2016
+run_as_tennis "cd '$ROOT' && set -a && [[ -f ./.env ]] && . ./.env; set +a && node scripts/seed-xu-shudong.cjs ${SEED_ARGS[*]}" \
   | tee "$BACKUP/seed-result.json"
 
 echo "==> Four-surface note"
