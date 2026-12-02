@@ -195,8 +195,8 @@ export function requestPublish(
 ): CoachPublishProfile {
   const displayName = normalizeDisplayName(opts?.displayName ?? profile.displayName);
   const styleTagline = String(opts?.styleTagline ?? profile.styleTagline ?? "").slice(0, 200);
-  const specialty = String(opts?.specialty ?? profile.specialty ?? "").slice(0, 200);
-  const achievements = String(opts?.achievements ?? profile.achievements ?? "").slice(0, 500);
+  const specialty = String(opts?.specialty ?? profile.specialty ?? "").slice(0, 400);
+  const achievements = String(opts?.achievements ?? profile.achievements ?? "").slice(0, 1200);
   const autoAccept = opts?.autoAccept !== false; // stub platform accepts by default
   const ts = new Date(now).toISOString();
   if (autoAccept) {

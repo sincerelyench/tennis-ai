@@ -28,6 +28,14 @@ function isRealNetworkCoach(card: { coachId?: string; displayName?: string } | n
   return true;
 }
 
+/** Split specialty/achievements stored as newline or " · " joined text. */
+function splitBioLines(raw: string | undefined | null): string[] {
+  return String(raw || "")
+    .split(/\n+| · /)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export type ChatPersona = {
   id: string;
   name: string;
@@ -193,16 +201,18 @@ export function CoachChatPersonas({
             (value === p.id ||
               (p.kind === "zhangqiu" &&
                 (value === "poppy" || value === "zhangqiu" || !value)));
-          const specialty =
+          const specialtyLines =
             p.kind === "zhangqiu"
-              ? t.aiSpecialty
+              ? [t.aiSpecialty]
               : isPickSlot
-                ? ""
-                : (p.specialty || "").trim() || t.specialtyPending;
-          const achievements =
-            p.kind === "network" && !isPickSlot
-              ? (p.achievements || "").trim() || t.achievementsPending
-              : "";
+                ? []
+                : splitBioLines(p.specialty);
+          const achievementLines =
+            p.kind === "network" && !isPickSlot ? splitBioLines(p.achievements) : [];
+          const specialtyPending =
+            p.kind === "network" && !isPickSlot && specialtyLines.length === 0;
+          const achievementsPending =
+            p.kind === "network" && !isPickSlot && achievementLines.length === 0;
           return (
             <button
               key={p.id}
@@ -228,24 +238,58 @@ export function CoachChatPersonas({
               <p className="truncate text-sm font-bold text-foreground" data-coach-name="true">
                 {p.kind === "zhangqiu" ? t.ai : network ? p.name : t.network}
               </p>
-              {specialty ? (
+              {specialtyLines.length ? (
+                <div
+                  className="mt-1 flex flex-wrap gap-1"
+                  data-coach-specialty="true"
+                  data-coach-cert-tags="true"
+                >
+                  {specialtyLines.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded border border-border/80 bg-muted/50 px-1.5 py-0.5 text-[10px] leading-4 text-muted-foreground"
+                      data-coach-cert-tag="true"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              ) : specialtyPending ? (
                 <p
                   className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-muted-foreground"
                   data-coach-specialty="true"
-                  data-placeholder={
-                    p.kind === "network" && !(p.specialty || "").trim() ? "true" : undefined
-                  }
+                  data-placeholder="true"
                 >
-                  {specialty}
+                  {t.specialtyPending}
                 </p>
               ) : null}
-              {achievements ? (
+              {achievementLines.length ? (
+                <ul
+                  className="mt-1 space-y-0.5"
+                  data-coach-achievements="true"
+                >
+                  {achievementLines.slice(0, 3).map((line) => (
+                    <li
+                      key={line}
+                      className="line-clamp-1 text-[10px] leading-4 text-muted-foreground"
+                      data-coach-achievement-line="true"
+                    >
+                      {line}
+                    </li>
+                  ))}
+                  {achievementLines.length > 3 ? (
+                    <li className="text-[10px] text-muted-foreground">
+                      +{achievementLines.length - 3}
+                    </li>
+                  ) : null}
+                </ul>
+              ) : achievementsPending ? (
                 <p
                   className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-muted-foreground"
                   data-coach-achievements="true"
-                  data-placeholder={!(p.achievements || "").trim() ? "true" : undefined}
+                  data-placeholder="true"
                 >
-                  {achievements}
+                  {t.achievementsPending}
                 </p>
               ) : null}
               <p className="mt-0.5 text-[11px] font-medium text-primary" data-coach-status="true">

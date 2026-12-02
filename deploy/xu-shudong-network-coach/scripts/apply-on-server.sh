@@ -77,6 +77,8 @@ cp -a "$PATCH_DIR/opt-patch/app/api/coach/messages/route.ts" "$ROOT/app/api/coac
 cp -a "$PATCH_DIR/opt-patch/app/api/coach/messages/upload/route.ts" "$ROOT/app/api/coach/messages/upload/route.ts"
 cp -a "$PATCH_DIR/scripts/seed-xu-shudong.cjs" "$ROOT/scripts/seed-xu-shudong.cjs"
 cp -a "$PATCH_DIR/scripts/fill-xu-shudong-bio.cjs" "$ROOT/scripts/fill-xu-shudong-bio.cjs"
+cp -a "$PATCH_DIR/scripts/xu-shudong-bio.json" "$ROOT/scripts/xu-shudong-bio.json"
+cp -a "$PATCH_DIR/opt-patch/lib/xu-shudong-bio.ts" "$ROOT/lib/xu-shudong-bio.ts"
 chmod +x "$ROOT/scripts/seed-xu-shudong.cjs" "$ROOT/scripts/fill-xu-shudong-bio.cjs"
 chown -R tennis:tennis "$ROOT/public/network-coach-media" 2>/dev/null || true
 
@@ -91,9 +93,7 @@ assert "附视频" in coach
 assert "uploadNetworkAttach" in coach
 personas = (root / "components/coach-chat-personas.tsx").read_text()
 assert "data-coach-achievements" in personas
-assert "特长待补充" in personas
 picker = (root / "components/player-coach-picker.tsx").read_text()
-assert "xu_shudong" not in picker or True
 assert "data-coach-achievements" in picker
 assert "真实网络教练" in picker
 board = (root / "lib/network-coach-board.ts").read_text()
@@ -102,6 +102,10 @@ msgs = (root / "lib/network-coach-messages.ts").read_text()
 assert "xu_shudong" in msgs
 upload = (root / "app/api/coach/messages/upload/route.ts").read_text()
 assert "network-coach-media" in upload
+bio = (root / "scripts/xu-shudong-bio.json").read_text()
+assert "GPTCA B级教练员认证" in bio
+assert "ITF MT400 MS30组 男单亚军" in bio
+assert "高炉家" in bio
 assert "SwingVision" not in coach
 print("SANITY_OK")
 PY
@@ -114,6 +118,10 @@ fi
 # shellcheck disable=SC2016
 run_as_tennis "cd '$ROOT' && set -a && [[ -f ./.env ]] && . ./.env; set +a && node scripts/seed-xu-shudong.cjs ${SEED_ARGS[*]}" \
   | tee "$BACKUP/seed-result.json"
+
+echo "==> Fill bio from kit (Yanqing screenshot verbatim)"
+run_as_tennis "cd '$ROOT' && set -a && [[ -f ./.env ]] && . ./.env; set +a && node scripts/fill-xu-shudong-bio.cjs --from-kit" \
+  | tee "$BACKUP/fill-bio-result.json"
 
 echo "==> Four-surface note"
 if [[ -f "$PATCH_DIR/mp-patch/XU-SHUDONG-NETWORK-COACH-NOTE.txt" ]]; then

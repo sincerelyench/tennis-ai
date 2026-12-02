@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * ZQ-182: Fill 许曙东 specialty + achievements after Yanqing provides copy.
+ * ZQ-182: Fill 许曙东 specialty + achievements.
+ * Default: --from-kit (Yanqing screenshot verbatim in xu-shudong-bio.json).
+ *
  * Usage:
+ *   node scripts/fill-xu-shudong-bio.cjs [--from-kit] [--dry-run]
  *   node scripts/fill-xu-shudong-bio.cjs --specialty='…' --achievements='…' [--dry-run]
  */
 "use strict";
@@ -12,6 +15,10 @@ const path = require("path");
 const ROOT = process.env.TENNIS_ROOT || process.cwd();
 const COACH_ID = "xu_shudong";
 const DRY = process.argv.includes("--dry-run");
+const FROM_KIT =
+  process.argv.includes("--from-kit") ||
+  (!process.argv.some((a) => a.startsWith("--specialty=")) &&
+    !process.argv.some((a) => a.startsWith("--achievements=")));
 
 function argValue(prefix) {
   const hit = process.argv.find((a) => a.startsWith(prefix));
@@ -26,21 +33,56 @@ function publishPaths() {
   return path.resolve(primary) === path.resolve(alt) ? [primary] : [primary, alt];
 }
 
-function main() {
-  const specialty = argValue("--specialty=");
-  const achievements = argValue("--achievements=");
-  if (!specialty && !achievements) {
-    throw new Error("Provide --specialty= and/or --achievements=");
+function loadKitBio() {
+  const candidates = [
+    path.join(__dirname, "xu-shudong-bio.json"),
+    path.join(ROOT, "scripts", "xu-shudong-bio.json"),
+  ];
+  for (const fp of candidates) {
+    if (!fs.existsSync(fp)) continue;
+    const raw = JSON.parse(fs.readFileSync(fp, "utf8"));
+    const tags = Array.isArray(raw.certTags) ? raw.certTags.map(String) : [];
+    const ach = Array.isArray(raw.achievements) ? raw.achievements.map(String) : [];
+    if (!tags.length || !ach.length) continue;
+    return {
+      specialty: tags.join("\n"),
+      achievements: ach.join("\n"),
+      styleTagline: tags.join(" · "),
+      path: fp,
+    };
   }
+  throw new Error("Missing xu-shudong-bio.json");
+}
+
+function main() {
+  let specialty = argValue("--specialty=");
+  let achievements = argValue("--achievements=");
+  let styleTagline = "";
+  let source = "cli";
+  if (FROM_KIT) {
+    const bio = loadKitBio();
+    specialty = bio.specialty;
+    achievements = bio.achievements;
+    styleTagline = bio.styleTagline;
+    source = bio.path;
+  }
+  if (!specialty && !achievements) {
+    throw new Error("Provide --from-kit or --specialty= / --achievements=");
+  }
+  if (!styleTagline && specialty) {
+    styleTagline = specialty.split(/\n+/).map((s) => s.trim()).filter(Boolean).join(" · ");
+  }
+
   const paths = publishPaths();
   const updated = [];
   for (const pubPath of paths) {
     if (!fs.existsSync(pubPath)) continue;
     const pub = JSON.parse(fs.readFileSync(pubPath, "utf8"));
     if (!pub[COACH_ID]) continue;
-    if (specialty) pub[COACH_ID].specialty = specialty.slice(0, 200);
-    if (achievements) pub[COACH_ID].achievements = achievements.slice(0, 500);
-    if (specialty) pub[COACH_ID].styleTagline = specialty.slice(0, 200);
+    if (specialty) pub[COACH_ID].specialty = specialty.slice(0, 400);
+    if (achievements) pub[COACH_ID].achievements = achievements.slice(0, 1200);
+    if (styleTagline) pub[COACH_ID].styleTagline = styleTagline.slice(0, 400);
+    pub[COACH_ID].displayName = pub[COACH_ID].displayName || "许曙东";
     pub[COACH_ID].updatedAt = new Date().toISOString();
     if (!DRY) {
       fs.writeFileSync(pubPath, JSON.stringify(pub, null, 2) + "\n", "utf8");
@@ -49,12 +91,16 @@ function main() {
       path: pubPath,
       specialty: pub[COACH_ID].specialty || "",
       achievements: pub[COACH_ID].achievements || "",
+      styleTagline: pub[COACH_ID].styleTagline || "",
     });
   }
-  if (!updated.length) throw new Error("Missing xu_shudong publish profile");
+  if (!updated.length) throw new Error("Missing xu_shudong publish profile — run seed first");
   process.stdout.write(
-    JSON.stringify({ ok: true, dryRun: DRY, coachId: COACH_ID, updated }, null, 2) +
-      "\n",
+    JSON.stringify(
+      { ok: true, dryRun: DRY, coachId: COACH_ID, source, updated },
+      null,
+      2,
+    ) + "\n",
   );
 }
 

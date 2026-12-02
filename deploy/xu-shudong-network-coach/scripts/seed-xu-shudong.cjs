@@ -2,7 +2,7 @@
 /**
  * ZQ-182: Seed real network coach 许曙东 (auth + publish profile).
  * Does NOT invent other users / matches / ladder rows.
- * Does NOT delete anyone. Specialty/achievements stay empty placeholders until Yanqing copy.
+ * Does NOT delete anyone. Bio from xu-shudong-bio.json (Yanqing screenshot verbatim).
  *
  * Usage (on server, TENNIS_DATABASE_URL / .env loaded):
  *   node scripts/seed-xu-shudong.cjs [--dry-run] [--password=...] [--write-creds=path]
@@ -17,11 +17,40 @@ const path = require("path");
 const ROOT = process.env.TENNIS_ROOT || process.cwd();
 const HELPER = path.join(ROOT, "scripts", "user-db-io.cjs");
 const DRY = process.argv.includes("--dry-run");
+const SCRIPT_DIR = __dirname;
 
 const COACH_ID = "xu_shudong";
 const PHONE = "13900001391";
 const USERNAME = "xushudong";
 const DISPLAY_NAME = "许曙东";
+
+function loadBio() {
+  const candidates = [
+    path.join(SCRIPT_DIR, "xu-shudong-bio.json"),
+    path.join(ROOT, "scripts", "xu-shudong-bio.json"),
+    path.join(ROOT, "lib", "xu-shudong-bio.json"),
+  ];
+  for (const fp of candidates) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(fp, "utf8"));
+      const tags = Array.isArray(raw.certTags) ? raw.certTags.map(String) : [];
+      const ach = Array.isArray(raw.achievements) ? raw.achievements.map(String) : [];
+      if (tags.length && ach.length) {
+        return {
+          specialty: tags.join("\n"),
+          achievements: ach.join("\n"),
+          styleTagline: tags.join(" · "),
+          certTags: tags,
+          achievementLines: ach,
+          path: fp,
+        };
+      }
+    } catch {
+      /* try next */
+    }
+  }
+  throw new Error("Missing xu-shudong-bio.json with certTags + achievements");
+}
 
 function argValue(prefix) {
   const hit = process.argv.find((a) => a.startsWith(prefix));
@@ -94,6 +123,7 @@ function main() {
   const password = argValue("--password=") || genPassword();
   const writeCreds = argValue("--write-creds=");
   const now = new Date().toISOString();
+  const bio = loadBio();
 
   const auth = loadAuth();
   const users = auth.users && typeof auth.users === "object" ? auth.users : {};
@@ -161,10 +191,10 @@ function main() {
     ...existing,
     coachId: COACH_ID,
     displayName: DISPLAY_NAME,
-    // Keep specialty/achievements empty until Yanqing copy — do not invent career stats.
-    styleTagline: existing.styleTagline || "",
-    specialty: existing.specialty || "",
-    achievements: existing.achievements || "",
+    // Yanqing screenshot verbatim (scripts/xu-shudong-bio.json) — no invented extras.
+    styleTagline: bio.styleTagline,
+    specialty: bio.specialty,
+    achievements: bio.achievements,
     status: "published",
     trainJob: existing.trainJob || {
       id: `train_${COACH_ID}`,
@@ -209,6 +239,9 @@ function main() {
     passwordSet: true,
     specialty: pub[COACH_ID].specialty || "",
     achievements: pub[COACH_ID].achievements || "",
+    certTags: bio.certTags,
+    achievementLines: bio.achievementLines,
+    bioSource: bio.path,
     publishPath: pubPath,
     messagesPath: msgPath,
   };

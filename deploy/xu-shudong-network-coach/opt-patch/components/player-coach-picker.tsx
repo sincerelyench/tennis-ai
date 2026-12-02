@@ -18,6 +18,13 @@ type Props = {
   onSelect?: (coachId: string, card: PublishedCoachCard) => void;
 };
 
+function splitBioLines(raw: string | undefined | null): string[] {
+  return String(raw || "")
+    .split(/\n+| · /)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function copy(locale: Locale) {
   if (locale === "zh") {
     return {
@@ -32,6 +39,8 @@ function copy(locale: Locale) {
       pick: "选用",
       specialtyPending: "特长待补充",
       achievementsPending: "过往成绩待补充",
+      certLabel: "认证",
+      achLabel: "成绩",
     };
   }
   return {
@@ -46,6 +55,8 @@ function copy(locale: Locale) {
     pick: "Select",
     specialtyPending: "Specialty pending",
     achievementsPending: "Achievements pending",
+    certLabel: "Credentials",
+    achLabel: "Results",
   };
 }
 
@@ -163,8 +174,8 @@ export function PlayerCoachPicker({ locale = "zh", onSelect }: Props) {
         <ul className="space-y-2" role="list" data-real-network-coach-list="true">
           {coaches.map((c) => {
             const on = c.coachId === selectedId;
-            const specialty = (c.specialty || "").trim() || t.specialtyPending;
-            const achievements = (c.achievements || "").trim() || t.achievementsPending;
+            const certTags = splitBioLines(c.specialty);
+            const achievementLines = splitBioLines(c.achievements);
             return (
               <li
                 key={c.coachId}
@@ -176,24 +187,50 @@ export function PlayerCoachPicker({ locale = "zh", onSelect }: Props) {
                 }
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 space-y-2">
                     <p className="truncate text-base font-bold" data-coach-name="true">
                       {c.displayName || DEFAULT_COACH_NAME_ZH}
                     </p>
-                    <p
-                      className="text-sm leading-5 text-muted-foreground"
-                      data-coach-specialty="true"
-                      data-placeholder={!(c.specialty || "").trim() ? "true" : undefined}
-                    >
-                      {specialty}
-                    </p>
-                    <p
-                      className="text-xs leading-5 text-muted-foreground"
-                      data-coach-achievements="true"
-                      data-placeholder={!(c.achievements || "").trim() ? "true" : undefined}
-                    >
-                      {achievements}
-                    </p>
+                    <div data-coach-specialty="true" data-coach-cert-tags="true">
+                      <p className="text-[11px] font-semibold text-muted-foreground">{t.certLabel}</p>
+                      {certTags.length ? (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {certTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded border border-border/80 bg-muted/50 px-1.5 py-0.5 text-[11px] leading-4 text-foreground"
+                              data-coach-cert-tag="true"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-sm text-muted-foreground" data-placeholder="true">
+                          {t.specialtyPending}
+                        </p>
+                      )}
+                    </div>
+                    <div data-coach-achievements="true">
+                      <p className="text-[11px] font-semibold text-muted-foreground">{t.achLabel}</p>
+                      {achievementLines.length ? (
+                        <ul className="mt-1 space-y-1">
+                          {achievementLines.map((line) => (
+                            <li
+                              key={line}
+                              className="text-xs leading-5 text-muted-foreground"
+                              data-coach-achievement-line="true"
+                            >
+                              {line}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-xs text-muted-foreground" data-placeholder="true">
+                          {t.achievementsPending}
+                        </p>
+                      )}
+                    </div>
                     {on ? (
                       <p className="text-xs text-primary">{t.selected}</p>
                     ) : null}

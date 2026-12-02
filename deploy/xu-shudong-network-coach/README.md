@@ -3,8 +3,14 @@
 ## Product
 
 1. 「真实网络教练」列表增加 **许曙东**（`coachId=xu_shudong`）。
-2. 名称下展示 **特长** + **过往成绩**；燕青文案未到前用「特长待补充 / 过往成绩待补充」占位，**不编造成绩**。
+2. 名称下展示 **认证标签** + **成绩**（燕青截图原文，见 `scripts/xu-shudong-bio.json`）。
 3. 打开该教练：球员可发 **文字 + 附视频**；教练账号 **离线回复**（异步留言，非 AI）。AI 教练路径保持分离。
+
+### Bio (verbatim)
+
+认证：GPTCA B级教练员认证 · 国家职业资格认证 · PTR成人网球教练认证  
+
+成绩：无锡业余网球公开赛甲组月赛 单双打冠军；ITF MT400 MS30组 男单亚军；江苏省第九届全民健身运动会男单季军；第14届市运动会网球团体冠军；常州市第十届江苏郭氏“高炉家”杯慈善网球赛 青年男双冠军。
 
 ## Kit layout
 
@@ -20,9 +26,11 @@
 | `opt-patch/app/api/coaches/route.ts` | 列表返回 specialty/achievements；过滤林凯等 |
 | `opt-patch/app/api/coach/messages/route.ts` | 留言 API 支持视频字段 |
 | `opt-patch/app/api/coach/messages/upload/route.ts` | 视频上传 → `/tennis/network-coach-media/` |
-| `scripts/seed-xu-shudong.cjs` | 仅播种许曙东账号 + 发布档案 |
-| `scripts/fill-xu-shudong-bio.cjs` | 燕青文案到位后填特长/成绩 |
-| `scripts/apply-on-server.sh` | `.next` bak + 原子重建 + seed |
+| `scripts/xu-shudong-bio.json` | 燕青截图原文（认证 tags + 成绩） |
+| `opt-patch/lib/xu-shudong-bio.ts` | 同文案 TS 常量 |
+| `scripts/seed-xu-shudong.cjs` | 仅播种许曙东账号 + 发布档案（含 bio） |
+| `scripts/fill-xu-shudong-bio.cjs` | `--from-kit` 回填 specialty/achievements |
+| `scripts/apply-on-server.sh` | `.next` bak + 原子重建 + seed + fill bio |
 
 ## Prod apply
 
@@ -35,12 +43,13 @@ bash /path/to/deploy/xu-shudong-network-coach/scripts/apply-on-server.sh /opt/te
 - `.next` bak: `/opt/tennis-ai/.next.bak-zq182-<stamp>`
 - Credentials: `…/xu-shudong-creds.json`（chmod 600，仅交燕青；**勿贴聊天**）
 
-## Fill bio later
+## Fill / refresh bio
+
+Apply already runs `--from-kit`. Manual:
 
 ```bash
 cd /opt/tennis-ai
-node scripts/fill-xu-shudong-bio.cjs --specialty='…' --achievements='…'
-# then atomic rebuild if SSR/API cache must refresh — usually file read is enough
+node scripts/fill-xu-shudong-bio.cjs --from-kit
 ```
 
 ## Constraints honored
