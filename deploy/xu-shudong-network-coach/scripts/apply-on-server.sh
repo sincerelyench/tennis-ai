@@ -7,7 +7,7 @@ ROOT="${1:-${ROOT:-/opt/tennis-ai}}"
 PATCH_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="$ROOT/.xu-shudong-network-coach-backup-$STAMP"
-CREDS_OUT="$BACKUP/xu-shudong-creds.json"
+CREDS_OUT="/tmp/xu-shudong-creds-$STAMP.json"
 
 echo "==> Backup source -> $BACKUP"
 mkdir -p "$BACKUP"/{components,lib,app/api/coaches,app/api/coach/messages/upload,scripts,.data}
@@ -118,6 +118,11 @@ fi
 # shellcheck disable=SC2016
 run_as_tennis "cd '$ROOT' && set -a && [[ -f ./.env ]] && . ./.env; set +a && node scripts/seed-xu-shudong.cjs ${SEED_ARGS[*]}" \
   | tee "$BACKUP/seed-result.json"
+if [[ -f "$CREDS_OUT" ]]; then
+  cp -a "$CREDS_OUT" "$BACKUP/xu-shudong-creds.json"
+  chmod 600 "$BACKUP/xu-shudong-creds.json" || true
+  rm -f "$CREDS_OUT"
+fi
 
 echo "==> Fill bio from kit (Yanqing screenshot verbatim)"
 run_as_tennis "cd '$ROOT' && set -a && [[ -f ./.env ]] && . ./.env; set +a && node scripts/fill-xu-shudong-bio.cjs --from-kit" \

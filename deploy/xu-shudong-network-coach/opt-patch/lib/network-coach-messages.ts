@@ -143,7 +143,9 @@ export function resolveCoachPhone(coachId: string): string | null {
   const coaches = listDirectoryUsers({ role: "coach" });
   for (const c of coaches) {
     const name = sanitizeDisplayName(c.displayName || "");
-    const uname = String(c.username || "").trim().toLowerCase();
+    // DirectoryUser may omit username — read via getUser when needed.
+    const full = getUser(c.phone);
+    const uname = String((full as { username?: string } | null)?.username || "").trim().toLowerCase();
     if (name && (name === id || name.toLowerCase() === id.toLowerCase())) {
       return c.phone;
     }
