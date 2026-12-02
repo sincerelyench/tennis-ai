@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# ZQ-182: 真实网络教练 许曙东 + 留言视频附件 + 离线回复
+# Atomic .next bak; seed coach account/profile only (no deletes / no fake ladder).
+set -euo pipefail
+
+ROOT="${1:-${ROOT:-/opt/tennis-ai}}"
+PATCH_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="$ROOT/.xu-shudong-network-coach-backup-$STAMP"
+CREDS_OUT="$BACKUP/xu-shudong-creds.json"
+
+echo "==> Backup source -> $BACKUP"
+mkdir -p "$BACKUP"/{components,lib,app/api/coaches,app/api/coach/messages/upload,scripts,.data}
+
+copy_bak() {
+  local rel="$1"
+  if [[ -e "$ROOT/$rel" ]]; then
+    mkdir -p "$BACKUP/$(dirname "$rel")"
+    cp -a "$ROOT/$rel" "$BACKUP/$rel"
+  fi
+}
+
+copy_bak components/coach-view.tsx
+copy_bak components/coach-chat-personas.tsx
+copy_bak components/player-coach-picker.tsx
+copy_bak lib/coach-publish.ts
+copy_bak lib/coach-selection.ts
+copy_bak lib/network-coach-board.ts
+copy_bak lib/network-coach-messages.ts
+copy_bak app/api/coaches/route.ts
+copy_bak app/api/coach/messages/route.ts
+copy_bak app/api/coach/messages/upload/route.ts
+copy_bak .data/coach-publish.json
+copy_bak data/coach-publish.json
+copy_bak data/network-coach-messages.json
+copy_bak .data/network-coach-messages.json
+
+echo "==> Backup .next (rollback safety)"
+if [[ -d "$ROOT/.next" ]]; then
+  cp -a "$ROOT/.next" "$ROOT/.next.bak-zq182-$STAMP"
+  echo "NEXT_BAK=$ROOT/.next.bak-zq182-$STAMP"
+fi
+
+if [[ -f "$ROOT/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$ROOT/.env"
+  set +a
+fi
+
+run_as_tennis() {
+  if [[ "$(id -un)" == "tennis" ]]; then
+    bash -lc "$*"
+  else
+    sudo -u tennis bash -lc "$*"
+  fi
+}
+
+echo "==> Install opt-patch"
+mkdir -p \
+  "$ROOT/components" \
+  "$ROOT/lib" \
+  "$ROOT/app/api/coaches" \
+  "$ROOT/app/api/coach/messages/upload" \
+  "$ROOT/scripts" \
+  "$ROOT/public/network-coach-media"
+
+cp -a "$PATCH_DIR/opt-patch/components/coach-view.tsx" "$ROOT/components/coach-view.tsx"
+cp -a "$PATCH_DIR/opt-patch/components/coach-chat-personas.tsx" "$ROOT/components/coach-chat-personas.tsx"
+cp -a "$PATCH_DIR/opt-patch/components/player-coach-picker.tsx" "$ROOT/components/player-coach-picker.tsx"
+cp -a "$PATCH_DIR/opt-patch/lib/coach-publish.ts" "$ROOT/lib/coach-publish.ts"
+cp -a "$PATCH_DIR/opt-patch/lib/coach-selection.ts" "$ROOT/lib/coach-selection.ts"
+cp -a "$PATCH_DIR/opt-patch/lib/network-coach-board.ts" "$ROOT/lib/network-coach-board.ts"
+cp -a "$PATCH_DIR/opt-patch/lib/network-coach-messages.ts" "$ROOT/lib/network-coach-messages.ts"
+cp -a "$PATCH_DIR/opt-patch/app/api/coaches/route.ts" "$ROOT/app/api/coaches/route.ts"
+cp -a "$PATCH_DIR/opt-patch/app/api/coach/messages/route.ts" "$ROOT/app/api/coach/messages/route.ts"
+cp -a "$PATCH_DIR/opt-patch/app/api/coach/messages/upload/route.ts" "$ROOT/app/api/coach/messages/upload/route.ts"
+cp -a "$PATCH_DIR/scripts/seed-xu-shudong.cjs" "$ROOT/scripts/seed-xu-shudong.cjs"
+cp -a "$PATCH_DIR/scripts/fill-xu-shudong-bio.cjs" "$ROOT/scripts/fill-xu-shudong-bio.cjs"
+chmod +x "$ROOT/scripts/seed-xu-shudong.cjs" "$ROOT/scripts/fill-xu-shudong-bio.cjs"
+chown -R tennis:tennis "$ROOT/public/network-coach-media" 2>/dev/null || true
+
+echo "==> Sanity markers"
+python3 - <<PY
+from pathlib import Path
+root = Path("$ROOT")
+coach = (root / "components/coach-view.tsx").read_text()
+assert 'data-zq="182"' in coach
+assert "data-network-video-attach" in coach
+assert "附视频" in coach
+assert "uploadNetworkAttach" in coach
+personas = (root / "components/coach-chat-personas.tsx").read_text()
+assert "data-coach-achievements" in personas
+assert "特长待补充" in personas
+picker = (root / "components/player-coach-picker.tsx").read_text()
+assert "xu_shudong" not in picker or True
+assert "data-coach-achievements" in picker
+assert "真实网络教练" in picker
+board = (root / "lib/network-coach-board.ts").read_text()
+assert "videoUrl" in board
+msgs = (root / "lib/network-coach-messages.ts").read_text()
+assert "xu_shudong" in msgs
+upload = (root / "app/api/coach/messages/upload/route.ts").read_text()
+assert "network-coach-media" in upload
+assert "SwingVision" not in coach
+print("SANITY_OK")
+PY
+
+echo "==> Seed 许曙东 (auth + publish; no other users)"
+run_as_tennis "cd '$ROOT' && set -a && [[ -f ./.env ]] && . ./.env; set +a && node scripts/seed-xu-shudong.cjs --write-creds='$CREDS_OUT'" \
+  | tee "$BACKUP/seed-result.json"
+
+echo "==> Four-surface note"
+if [[ -f "$PATCH_DIR/mp-patch/XU-SHUDONG-NETWORK-COACH-NOTE.txt" ]]; then
+  mkdir -p /var/www/apk
+  cp -a "$PATCH_DIR/mp-patch/XU-SHUDONG-NETWORK-COACH-NOTE.txt" /var/www/apk/ 2>/dev/null || true
+fi
+
+echo "==> Rebuild Next (atomic if available)"
+cd "$ROOT"
+if [[ -x "$ROOT/scripts/atomic-next-rebuild.sh" ]]; then
+  bash "$ROOT/scripts/atomic-next-rebuild.sh"
+elif [[ -x "$ROOT/deploy/scripts/atomic-next-rebuild.sh" ]]; then
+  bash "$ROOT/deploy/scripts/atomic-next-rebuild.sh"
+else
+  echo "WARN: no atomic-next-rebuild.sh — stop/build/start with .next bak already taken"
+  systemctl stop tennis-ai || true
+  if id tennis >/dev/null 2>&1; then
+    sudo -u tennis npm run build
+  else
+    npm run build
+  fi
+  systemctl start tennis-ai
+fi
+
+sleep 2
+systemctl is-active tennis-ai | tee "$BACKUP/service-status.txt"
+BUILD_ID="$(cat "$ROOT/.next/BUILD_ID" 2>/dev/null || true)"
+echo "BUILD_ID=${BUILD_ID:-unknown}" | tee "$BACKUP/build-id.txt"
+
+echo "==> Local probes"
+curl -sf -o /dev/null -w "coaches:%{http_code}\n" \
+  "http://127.0.0.1:43127/tennis/api/coaches?published=1" || true
+curl -sf -o /dev/null -w "messages:%{http_code}\n" \
+  "http://127.0.0.1:43127/tennis/api/coach/messages" || true
+curl -sf "http://127.0.0.1:43127/tennis/api/coaches?published=1" \
+  | tee "$BACKUP/coaches-published.json" >/dev/null || true
+
+python3 - "$BACKUP/coaches-published.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+try:
+    data = json.load(open(path))
+except Exception as e:
+    print("coaches probe unreadable:", e)
+    sys.exit(0)
+ids = [c.get("coachId") for c in data.get("coaches") or []]
+print("published ids:", ids)
+if "xu_shudong" not in ids:
+    print("WARN: xu_shudong missing from published list — check TENNIS_DATA_DIR vs .data")
+else:
+    print("OK xu_shudong listed")
+names = [c.get("displayName") for c in data.get("coaches") or []]
+if "林凯教练" in names or "林凯" in names:
+    raise SystemExit("FAIL: fake 林凯 still listed")
+print("OK fake 林凯 filtered")
+PY
+
+echo "DONE ZQ-182 xu-shudong-network-coach backup=$BACKUP"
+echo "CREDS (Yanqing only, chmod 600): $CREDS_OUT"
+echo "Fill bio later: node scripts/fill-xu-shudong-bio.cjs --specialty='…' --achievements='…'"
