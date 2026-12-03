@@ -7,6 +7,7 @@ import {
   writeSelectedCoachClient,
 } from "@/lib/coach-publish";
 import {
+  COACH_SELECTED_EVENT,
   isRealNetworkCoachCard,
   type PublishedCoachCard,
 } from "@/lib/coach-selection";
@@ -29,7 +30,7 @@ function copy(locale: Locale) {
   if (locale === "zh") {
     return {
       title: "真实网络教练",
-      lead: "选择一位真人教练，留言附文字或视频，教练离线回复。",
+      lead: "选择一位真人教练。随时留言提问或上传视频，教练离线回复（非实时）。",
       brand: "涨球乐",
       empty: "暂无真实网络教练。",
       loading: "加载教练…",
@@ -41,11 +42,13 @@ function copy(locale: Locale) {
       achievementsPending: "过往成绩待补充",
       certLabel: "认证",
       achLabel: "成绩",
+      replyLabel: "一般回复时间",
+      replyFallback: "一般 24 小时内回复",
     };
   }
   return {
     title: "Network coaches",
-    lead: "Pick a human coach. Send text or video; they reply offline.",
+    lead: "Pick a human coach. Ask anytime or upload video; they reply offline (not realtime).",
     brand: "涨球乐",
     empty: "No network coaches yet.",
     loading: "Loading coaches…",
@@ -57,6 +60,8 @@ function copy(locale: Locale) {
     achievementsPending: "Achievements pending",
     certLabel: "Credentials",
     achLabel: "Results",
+    replyLabel: "Typical reply window",
+    replyFallback: "Usually replies within 24h",
   };
 }
 
@@ -84,6 +89,7 @@ export function PlayerCoachPicker({ locale = "zh", onSelect }: Props) {
             ...c,
             specialty: String(c.specialty || c.styleTagline || "").trim(),
             achievements: String(c.achievements || "").trim(),
+            typicalReplyWindow: String(c.typicalReplyWindow || "").trim(),
           }))
           .filter(isRealNetworkCoachCard);
       }
@@ -121,6 +127,11 @@ export function PlayerCoachPicker({ locale = "zh", onSelect }: Props) {
         /* still keep local selection */
       }
       setSelectedId(card.coachId);
+      try {
+        window.dispatchEvent(new CustomEvent(COACH_SELECTED_EVENT, { detail: card }));
+      } catch {
+        /* ignore */
+      }
       onSelect?.(card.coachId, card);
     } finally {
       setBusyId("");
@@ -231,6 +242,13 @@ export function PlayerCoachPicker({ locale = "zh", onSelect }: Props) {
                         </p>
                       )}
                     </div>
+                    <p
+                      className="text-[11px] leading-4 text-muted-foreground"
+                      data-coach-reply-window="true"
+                    >
+                      <span className="font-semibold text-muted-foreground">{t.replyLabel}：</span>
+                      {(c.typicalReplyWindow || "").trim() || t.replyFallback}
+                    </p>
                     {on ? (
                       <p className="text-xs text-primary">{t.selected}</p>
                     ) : null}

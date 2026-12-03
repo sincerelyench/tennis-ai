@@ -47,6 +47,8 @@ export type CoachPublishProfile = {
   specialty: string;
   /** ZQ-182: past achievements blurb. Empty = placeholder until Yanqing copy arrives. */
   achievements: string;
+  /** ZQ-182: offline reply expectation, e.g. 「一般 24 小时内回复」. */
+  typicalReplyWindow: string;
   status: CoachPublishStatus;
   trainJob: TrainJob | null;
   submittedAt: string | null;
@@ -70,6 +72,7 @@ export function emptyProfile(coachId = DEFAULT_COACH_ID): CoachPublishProfile {
     styleTagline: "",
     specialty: "",
     achievements: "",
+    typicalReplyWindow: "",
     status: "draft",
     trainJob: null,
     submittedAt: null,
@@ -189,6 +192,7 @@ export function requestPublish(
     styleTagline?: string;
     specialty?: string;
     achievements?: string;
+    typicalReplyWindow?: string;
     autoAccept?: boolean;
   },
   now = Date.now(),
@@ -197,6 +201,9 @@ export function requestPublish(
   const styleTagline = String(opts?.styleTagline ?? profile.styleTagline ?? "").slice(0, 200);
   const specialty = String(opts?.specialty ?? profile.specialty ?? "").slice(0, 400);
   const achievements = String(opts?.achievements ?? profile.achievements ?? "").slice(0, 1200);
+  const typicalReplyWindow = String(
+    opts?.typicalReplyWindow ?? profile.typicalReplyWindow ?? "",
+  ).slice(0, 80);
   const autoAccept = opts?.autoAccept !== false; // stub platform accepts by default
   const ts = new Date(now).toISOString();
   if (autoAccept) {
@@ -206,6 +213,7 @@ export function requestPublish(
       styleTagline,
       specialty,
       achievements,
+      typicalReplyWindow,
       status: "published",
       publishedAt: ts,
       rejectedReason: null,
@@ -218,6 +226,7 @@ export function requestPublish(
     styleTagline,
     specialty,
     achievements,
+    typicalReplyWindow,
     status: "pending_review",
     rejectedReason: null,
     updatedAt: ts,

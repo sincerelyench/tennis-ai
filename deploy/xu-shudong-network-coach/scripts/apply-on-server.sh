@@ -10,7 +10,7 @@ BACKUP="$ROOT/.xu-shudong-network-coach-backup-$STAMP"
 CREDS_OUT="/tmp/xu-shudong-creds-$STAMP.json"
 
 echo "==> Backup source -> $BACKUP"
-mkdir -p "$BACKUP"/{components,lib,app/api/coaches,app/api/coach/messages/upload,scripts,.data}
+mkdir -p "$BACKUP"/{components,lib,app/api/coaches,app/api/player/coach,app/api/coach/messages/upload,scripts,.data}
 
 copy_bak() {
   local rel="$1"
@@ -23,13 +23,16 @@ copy_bak() {
 copy_bak components/coach-view.tsx
 copy_bak components/coach-chat-personas.tsx
 copy_bak components/player-coach-picker.tsx
+copy_bak components/coach-select-section.tsx
 copy_bak lib/coach-publish.ts
 copy_bak lib/coach-selection.ts
 copy_bak lib/network-coach-board.ts
 copy_bak lib/network-coach-messages.ts
 copy_bak app/api/coaches/route.ts
+copy_bak app/api/player/coach/route.ts
 copy_bak app/api/coach/messages/route.ts
 copy_bak app/api/coach/messages/upload/route.ts
+copy_bak middleware.ts
 copy_bak .data/coach-publish.json
 copy_bak data/coach-publish.json
 copy_bak data/network-coach-messages.json
@@ -61,6 +64,7 @@ mkdir -p \
   "$ROOT/components" \
   "$ROOT/lib" \
   "$ROOT/app/api/coaches" \
+  "$ROOT/app/api/player/coach" \
   "$ROOT/app/api/coach/messages/upload" \
   "$ROOT/scripts" \
   "$ROOT/public/network-coach-media"
@@ -68,19 +72,25 @@ mkdir -p \
 cp -a "$PATCH_DIR/opt-patch/components/coach-view.tsx" "$ROOT/components/coach-view.tsx"
 cp -a "$PATCH_DIR/opt-patch/components/coach-chat-personas.tsx" "$ROOT/components/coach-chat-personas.tsx"
 cp -a "$PATCH_DIR/opt-patch/components/player-coach-picker.tsx" "$ROOT/components/player-coach-picker.tsx"
+cp -a "$PATCH_DIR/opt-patch/components/coach-select-section.tsx" "$ROOT/components/coach-select-section.tsx"
 cp -a "$PATCH_DIR/opt-patch/lib/coach-publish.ts" "$ROOT/lib/coach-publish.ts"
 cp -a "$PATCH_DIR/opt-patch/lib/coach-selection.ts" "$ROOT/lib/coach-selection.ts"
 cp -a "$PATCH_DIR/opt-patch/lib/network-coach-board.ts" "$ROOT/lib/network-coach-board.ts"
 cp -a "$PATCH_DIR/opt-patch/lib/network-coach-messages.ts" "$ROOT/lib/network-coach-messages.ts"
 cp -a "$PATCH_DIR/opt-patch/app/api/coaches/route.ts" "$ROOT/app/api/coaches/route.ts"
+cp -a "$PATCH_DIR/opt-patch/app/api/player/coach/route.ts" "$ROOT/app/api/player/coach/route.ts"
 cp -a "$PATCH_DIR/opt-patch/app/api/coach/messages/route.ts" "$ROOT/app/api/coach/messages/route.ts"
 cp -a "$PATCH_DIR/opt-patch/app/api/coach/messages/upload/route.ts" "$ROOT/app/api/coach/messages/upload/route.ts"
 cp -a "$PATCH_DIR/scripts/seed-xu-shudong.cjs" "$ROOT/scripts/seed-xu-shudong.cjs"
 cp -a "$PATCH_DIR/scripts/fill-xu-shudong-bio.cjs" "$ROOT/scripts/fill-xu-shudong-bio.cjs"
 cp -a "$PATCH_DIR/scripts/xu-shudong-bio.json" "$ROOT/scripts/xu-shudong-bio.json"
+cp -a "$PATCH_DIR/scripts/patch-middleware-guest-coach-read.py" "$ROOT/scripts/patch-middleware-guest-coach-read.py"
 cp -a "$PATCH_DIR/opt-patch/lib/xu-shudong-bio.ts" "$ROOT/lib/xu-shudong-bio.ts"
 chmod +x "$ROOT/scripts/seed-xu-shudong.cjs" "$ROOT/scripts/fill-xu-shudong-bio.cjs"
 chown -R tennis:tennis "$ROOT/public/network-coach-media" 2>/dev/null || true
+
+echo "==> Patch middleware guest GET coaches / player/coach"
+python3 "$ROOT/scripts/patch-middleware-guest-coach-read.py" "$ROOT"
 
 echo "==> Sanity markers"
 python3 - <<PY
@@ -93,9 +103,21 @@ assert "附视频" in coach
 assert "uploadNetworkAttach" in coach
 personas = (root / "components/coach-chat-personas.tsx").read_text()
 assert "data-coach-achievements" in personas
+assert "COACH_SELECTED_EVENT" in personas or "tennis-coach-selected" in personas
+assert "typicalReplyWindow" in personas or "一般 24 小时内回复" in personas
 picker = (root / "components/player-coach-picker.tsx").read_text()
 assert "data-coach-achievements" in picker
 assert "真实网络教练" in picker
+assert "一般回复时间" in picker or "typicalReplyWindow" in picker
+assert "tennis-coach-selected" in picker or "COACH_SELECTED_EVENT" in picker
+assert "data-offline-qa" in coach or "向教练离线提问" in coach
+sel = (root / "components/coach-select-section.tsx").read_text()
+assert "PublishedCoachCard" in sel
+player = (root / "app/api/player/coach/route.ts").read_text()
+assert "typicalReplyWindow" in player
+assert "session.phone" in player
+mw = (root / "middleware.ts").read_text()
+assert "ZQ-182 guest coach read" in mw
 board = (root / "lib/network-coach-board.ts").read_text()
 assert "videoUrl" in board
 msgs = (root / "lib/network-coach-messages.ts").read_text()
@@ -106,6 +128,7 @@ bio = (root / "scripts/xu-shudong-bio.json").read_text()
 assert "GPTCA B级教练员认证" in bio
 assert "ITF MT400 MS30组 男单亚军" in bio
 assert "高炉家" in bio
+assert "一般 24 小时内回复" in bio
 assert "SwingVision" not in coach
 print("SANITY_OK")
 PY
@@ -159,6 +182,8 @@ echo "BUILD_ID=${BUILD_ID:-unknown}" | tee "$BACKUP/build-id.txt"
 echo "==> Local probes"
 curl -sf -o /dev/null -w "coaches:%{http_code}\n" \
   "http://127.0.0.1:43127/tennis/api/coaches?published=1" || true
+curl -sf -o /dev/null -w "player_coach:%{http_code}\n" \
+  "http://127.0.0.1:43127/tennis/api/player/coach" || true
 curl -sf -o /dev/null -w "messages:%{http_code}\n" \
   "http://127.0.0.1:43127/tennis/api/coach/messages" || true
 curl -sf "http://127.0.0.1:43127/tennis/api/coaches?published=1" \
@@ -178,6 +203,20 @@ if "xu_shudong" not in ids:
     print("WARN: xu_shudong missing from published list — check TENNIS_DATA_DIR vs .data")
 else:
     print("OK xu_shudong listed")
+xu = next((c for c in (data.get("coaches") or []) if c.get("coachId") == "xu_shudong"), None)
+if xu:
+    name = xu.get("displayName")
+    print("displayName:", name)
+    if name != "许曙东":
+        raise SystemExit("FAIL: expected displayName 许曙东, got %r" % (name,))
+    if "GPTCA" not in str(xu.get("specialty") or ""):
+        raise SystemExit("FAIL: specialty missing GPTCA cert")
+    if "ITF MT400" not in str(xu.get("achievements") or ""):
+        raise SystemExit("FAIL: achievements missing ITF line")
+    reply = str(xu.get("typicalReplyWindow") or "")
+    print("typicalReplyWindow:", reply)
+    if "24" not in reply:
+        raise SystemExit("FAIL: typicalReplyWindow missing")
 names = [c.get("displayName") for c in data.get("coaches") or []]
 if "林凯教练" in names or "林凯" in names:
     raise SystemExit("FAIL: fake 林凯 still listed")

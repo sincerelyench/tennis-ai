@@ -40,6 +40,7 @@ function loadBio() {
           specialty: tags.join("\n"),
           achievements: ach.join("\n"),
           styleTagline: tags.join(" · "),
+          typicalReplyWindow: String(raw.typicalReplyWindow || "一般 24 小时内回复").trim(),
           certTags: tags,
           achievementLines: ach,
           path: fp,
@@ -195,6 +196,7 @@ function main() {
     styleTagline: bio.styleTagline,
     specialty: bio.specialty,
     achievements: bio.achievements,
+    typicalReplyWindow: bio.typicalReplyWindow || "一般 24 小时内回复",
     status: "published",
     trainJob: existing.trainJob || {
       id: `train_${COACH_ID}`,

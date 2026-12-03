@@ -4,7 +4,7 @@
  * Compact coach header personas:
  * 「AI 教练」+ selectable 「真实网络教练」.
  * Empty network slot shows short 「无教练」— no style/default-persona/publish essays.
- * ZQ-182: under network coach name show specialty + achievements (placeholders OK).
+ * ZQ-182: specialty/achievements + reload after pick (fixes sticky「无教练」).
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -14,6 +14,7 @@ import {
   normalizeDisplayName,
   PLAYER_SELECTED_COACH_KEY,
 } from "@/lib/coach-publish";
+import { COACH_SELECTED_EVENT } from "@/lib/coach-selection";
 
 const FAKE_NETWORK_COACH_IDS = new Set(["lin_kai", "linkai", "chen_xiao"]);
 const FAKE_NETWORK_NAMES = /^(林凯教练|林凯|Coach Lin Kai|陈晓)$/i;
@@ -28,7 +29,6 @@ function isRealNetworkCoach(card: { coachId?: string; displayName?: string } | n
   return true;
 }
 
-/** Split specialty/achievements stored as newline or " · " joined text. */
 function splitBioLines(raw: string | undefined | null): string[] {
   return String(raw || "")
     .split(/\n+| · /)
@@ -43,6 +43,7 @@ export type ChatPersona = {
   styleTagline?: string;
   specialty?: string;
   achievements?: string;
+  typicalReplyWindow?: string;
 };
 
 type Locale = "zh" | "en";
@@ -61,6 +62,7 @@ type PublishedCard = {
   styleTagline?: string;
   specialty?: string;
   achievements?: string;
+  typicalReplyWindow?: string;
 };
 
 function copy(locale: Locale) {
@@ -74,11 +76,12 @@ function copy(locale: Locale) {
       network: "真实网络教练",
       specialtyPending: "特长待补充",
       achievementsPending: "过往成绩待补充",
-      networkHint: "留言指导",
+      networkHint: "离线留言",
       networkOn: "留言中",
       selectCoach: "选择",
       changeCoach: "更换",
       none: "无教练",
+      replyFallback: "一般 24 小时内回复",
     };
   }
   return {
@@ -90,11 +93,24 @@ function copy(locale: Locale) {
     network: "Network coach",
     specialtyPending: "Specialty pending",
     achievementsPending: "Achievements pending",
-    networkHint: "Message board",
+    networkHint: "Offline notes",
     networkOn: "Messaging",
     selectCoach: "Pick",
     changeCoach: "Change",
     none: "No coach",
+    replyFallback: "Usually replies within 24h",
+  };
+}
+
+function cardToPersona(card: PublishedCard, fallbackName: string): ChatPersona {
+  return {
+    id: card.coachId,
+    name: normalizeDisplayName(card.displayName) || fallbackName,
+    kind: "network",
+    styleTagline: card.styleTagline,
+    specialty: String(card.specialty || card.styleTagline || "").trim(),
+    achievements: String(card.achievements || "").trim(),
+    typicalReplyWindow: String(card.typicalReplyWindow || "").trim(),
   };
 }
 
@@ -107,6 +123,17 @@ export function CoachChatPersonas({
 }: Props) {
   const t = copy(locale);
   const [network, setNetwork] = useState<ChatPersona | null>(null);
+
+  const applyCard = useCallback(
+    (card: PublishedCard | null) => {
+      if (card && isRealNetworkCoach(card)) {
+        setNetwork(cardToPersona(card, t.network));
+      } else {
+        setNetwork(null);
+      }
+    },
+    [t.network],
+  );
 
   const load = useCallback(async () => {
     let selectedId = "";
@@ -129,6 +156,7 @@ export function CoachChatPersonas({
             styleTagline: data.coach.styleTagline || "",
             specialty: data.coach.specialty || data.coach.styleTagline || "",
             achievements: data.coach.achievements || "",
+            typicalReplyWindow: data.coach.typicalReplyWindow || "",
           };
         }
       }
@@ -149,28 +177,44 @@ export function CoachChatPersonas({
       } catch {
         /* ignore */
       }
+      // Last resort: show selected id name from localStorage pick without waiting list.
+      if (!card && selectedId === "xu_shudong") {
+        card = {
+          coachId: "xu_shudong",
+          displayName: "许曙东",
+          specialty: "",
+          achievements: "",
+          typicalReplyWindow: t.replyFallback,
+        };
+      }
     }
 
-    if (card && isRealNetworkCoach(card)) {
-      setNetwork({
-        id: card.coachId,
-        name: normalizeDisplayName(card.displayName) || t.network,
-        kind: "network",
-        styleTagline: card.styleTagline,
-        specialty: String(card.specialty || card.styleTagline || "").trim(),
-        achievements: String(card.achievements || "").trim(),
-      });
-    } else {
-      setNetwork(null);
-    }
-  }, [locale, t.network]);
+    applyCard(card);
+  }, [applyCard, t.replyFallback]);
 
   useEffect(() => {
     void load();
     const onFocus = () => void load();
+    const onSelected = (ev: Event) => {
+      const detail = (ev as CustomEvent<PublishedCard | undefined>).detail;
+      if (detail?.coachId) {
+        applyCard(detail);
+        try {
+          window.localStorage.setItem(PLAYER_SELECTED_COACH_KEY, detail.coachId);
+        } catch {
+          /* ignore */
+        }
+      } else {
+        void load();
+      }
+    };
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [load]);
+    window.addEventListener(COACH_SELECTED_EVENT, onSelected as EventListener);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener(COACH_SELECTED_EVENT, onSelected as EventListener);
+    };
+  }, [load, applyCard]);
 
   const zhangqiu: ChatPersona = {
     id: DEFAULT_COACH_ID,
@@ -191,6 +235,7 @@ export function CoachChatPersonas({
       data-coach-header-compact="true"
       data-zq="182"
       data-network-empty={network ? undefined : "true"}
+      data-network-coach-id={network?.id || undefined}
     >
       <p className="text-xs font-semibold text-muted-foreground">{t.myCoaches}</p>
       <div className="flex gap-2" role="list" data-coach-persona-row="true">
@@ -213,6 +258,10 @@ export function CoachChatPersonas({
             p.kind === "network" && !isPickSlot && specialtyLines.length === 0;
           const achievementsPending =
             p.kind === "network" && !isPickSlot && achievementLines.length === 0;
+          const replyWindow =
+            p.kind === "network" && !isPickSlot
+              ? (p.typicalReplyWindow || "").trim() || t.replyFallback
+              : "";
           return (
             <button
               key={p.id}
@@ -264,10 +313,7 @@ export function CoachChatPersonas({
                 </p>
               ) : null}
               {achievementLines.length ? (
-                <ul
-                  className="mt-1 space-y-0.5"
-                  data-coach-achievements="true"
-                >
+                <ul className="mt-1 space-y-0.5" data-coach-achievements="true">
                   {achievementLines.slice(0, 3).map((line) => (
                     <li
                       key={line}
@@ -290,6 +336,14 @@ export function CoachChatPersonas({
                   data-placeholder="true"
                 >
                   {t.achievementsPending}
+                </p>
+              ) : null}
+              {replyWindow ? (
+                <p
+                  className="mt-0.5 text-[10px] leading-4 text-muted-foreground"
+                  data-coach-reply-window="true"
+                >
+                  {replyWindow}
                 </p>
               ) : null}
               <p className="mt-0.5 text-[11px] font-medium text-primary" data-coach-status="true">

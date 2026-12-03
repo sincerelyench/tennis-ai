@@ -48,6 +48,7 @@ function loadKitBio() {
       specialty: tags.join("\n"),
       achievements: ach.join("\n"),
       styleTagline: tags.join(" · "),
+      typicalReplyWindow: String(raw.typicalReplyWindow || "一般 24 小时内回复").trim(),
       path: fp,
     };
   }
@@ -58,12 +59,14 @@ function main() {
   let specialty = argValue("--specialty=");
   let achievements = argValue("--achievements=");
   let styleTagline = "";
+  let typicalReplyWindow = argValue("--typicalReplyWindow=");
   let source = "cli";
   if (FROM_KIT) {
     const bio = loadKitBio();
     specialty = bio.specialty;
     achievements = bio.achievements;
     styleTagline = bio.styleTagline;
+    typicalReplyWindow = bio.typicalReplyWindow || typicalReplyWindow;
     source = bio.path;
   }
   if (!specialty && !achievements) {
@@ -82,6 +85,9 @@ function main() {
     if (specialty) pub[COACH_ID].specialty = specialty.slice(0, 400);
     if (achievements) pub[COACH_ID].achievements = achievements.slice(0, 1200);
     if (styleTagline) pub[COACH_ID].styleTagline = styleTagline.slice(0, 400);
+    if (typicalReplyWindow) {
+      pub[COACH_ID].typicalReplyWindow = typicalReplyWindow.slice(0, 80);
+    }
     pub[COACH_ID].displayName = pub[COACH_ID].displayName || "许曙东";
     pub[COACH_ID].updatedAt = new Date().toISOString();
     if (!DRY) {
@@ -92,6 +98,7 @@ function main() {
       specialty: pub[COACH_ID].specialty || "",
       achievements: pub[COACH_ID].achievements || "",
       styleTagline: pub[COACH_ID].styleTagline || "",
+      typicalReplyWindow: pub[COACH_ID].typicalReplyWindow || "",
     });
   }
   if (!updated.length) throw new Error("Missing xu_shudong publish profile — run seed first");

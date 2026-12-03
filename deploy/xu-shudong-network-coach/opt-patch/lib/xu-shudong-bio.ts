@@ -21,6 +21,9 @@ export const XU_SHUDONG_ACHIEVEMENTS = [
   "常州市第十届江苏郭氏“高炉家”杯慈善网球赛 青年男双冠军",
 ] as const;
 
+/** Offline reply expectation shown under network coach messaging. */
+export const XU_SHUDONG_TYPICAL_REPLY_WINDOW = "一般 24 小时内回复";
+
 /** Stored in publish profile.specialty (newline-joined tags). */
 export function xuShudongSpecialtyText(): string {
   return XU_SHUDONG_CERT_TAGS.join("\n");

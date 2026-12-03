@@ -20,9 +20,14 @@ export type PublishedCoachCard = {
   specialty: string;
   /** ZQ-182 past achievements under name. */
   achievements: string;
+  /** Offline reply window, e.g. 一般 24 小时内回复. */
+  typicalReplyWindow: string;
   publishedAt: string | null;
   libraryStrokeCount: number;
 };
+
+/** Browser event after player picks a network coach — personas must reload. */
+export const COACH_SELECTED_EVENT = "tennis-coach-selected";
 
 const FAKE_NETWORK_COACH_IDS = new Set(["lin_kai", "linkai", "chen_xiao"]);
 const FAKE_NETWORK_NAMES = /^(林凯教练|林凯|Coach Lin Kai|陈晓)$/i;
@@ -48,6 +53,7 @@ export function toPublishedCard(p: CoachPublishProfile): PublishedCoachCard {
     styleTagline: p.styleTagline || "",
     specialty,
     achievements: String(p.achievements || "").trim(),
+    typicalReplyWindow: String(p.typicalReplyWindow || "").trim(),
     publishedAt: p.publishedAt,
     libraryStrokeCount: p.libraryStrokeCount,
   };
@@ -75,6 +81,7 @@ export async function fetchPublishedCoaches(): Promise<PublishedCoachCard[]> {
           displayName: normalizeDisplayName(c.displayName),
           specialty: String(c.specialty || c.styleTagline || "").trim(),
           achievements: String(c.achievements || "").trim(),
+          typicalReplyWindow: String(c.typicalReplyWindow || "").trim(),
         }))
         .filter(isRealNetworkCoachCard);
     }
@@ -103,6 +110,7 @@ export async function fetchSelectedCoach(): Promise<{
             displayName: normalizeDisplayName(data.coach.displayName),
             specialty: String(data.coach.specialty || data.coach.styleTagline || "").trim(),
             achievements: String(data.coach.achievements || "").trim(),
+            typicalReplyWindow: String(data.coach.typicalReplyWindow || "").trim(),
           }
         : null;
       return {

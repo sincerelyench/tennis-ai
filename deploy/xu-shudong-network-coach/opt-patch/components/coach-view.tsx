@@ -30,6 +30,7 @@ import {
   readVideoGuidanceHistory,
 } from "@/lib/coach-video-history";
 import { PLAYER_SELECTED_COACH_KEY } from "@/lib/coach-publish";
+import { COACH_SELECTED_EVENT, type PublishedCoachCard } from "@/lib/coach-selection";
 import { useSessionRole } from "@/lib/session-role";
 import {
   appendNetworkBoard,
@@ -780,15 +781,30 @@ export function CoachView() {
           <div className="rounded-lg border border-border bg-card p-2" data-coach-picker-panel="true">
             <CoachSelectSection
               locale={zh ? "zh" : "en"}
-              onSelect={(id) => {
+              onSelect={(id, card?: PublishedCoachCard) => {
                 setShowPicker(false);
-                if (id && id !== DEFAULT_COACH_ID && id !== "poppy") {
-                  pickPersona(id, {
-                    id,
-                    name: zh ? "真实网络教练" : "Network coach",
-                    kind: "network",
-                  });
+                if (!id || id === DEFAULT_COACH_ID || id === "poppy") return;
+                const persona: ChatPersona = {
+                  id,
+                  name:
+                    (card?.displayName || "").trim() ||
+                    (id === "xu_shudong" ? "许曙东" : zh ? "真实网络教练" : "Network coach"),
+                  kind: "network",
+                  styleTagline: card?.styleTagline,
+                  specialty: card?.specialty || card?.styleTagline,
+                  achievements: card?.achievements,
+                  typicalReplyWindow:
+                    card?.typicalReplyWindow ||
+                    (zh ? "一般 24 小时内回复" : "Usually replies within 24h"),
+                };
+                try {
+                  window.dispatchEvent(
+                    new CustomEvent(COACH_SELECTED_EVENT, { detail: card || { coachId: id, displayName: persona.name } }),
+                  );
+                } catch {
+                  /* ignore */
                 }
+                pickPersona(id, persona);
               }}
             />
           </div>
@@ -936,11 +952,21 @@ export function CoachView() {
                 className="space-y-2"
                 data-coach-composer="network"
                 data-network-video-attach="true"
+                data-offline-video-ask="true"
                 onSubmit={(event) => {
                   event.preventDefault();
                   send(draft);
                 }}
               >
+                <p className="text-xs text-muted-foreground" data-offline-video-copy="true">
+                  {zh
+                    ? "上传视频请教练离线指导（非实时）。"
+                    : "Upload video for offline coach guidance (not realtime)."}{" "}
+                  <span data-coach-reply-window="true">
+                    {(activePersona?.typicalReplyWindow || "").trim() ||
+                      (zh ? "一般 24 小时内回复" : "Usually replies within 24h")}
+                  </span>
+                </p>
                 <div className="flex gap-2">
                   <Input
                     value={draft}
@@ -948,7 +974,7 @@ export function CoachView() {
                       setDraft(event.target.value);
                       if (error) setError("");
                     }}
-                    placeholder={zh ? "给网络教练留言（可附视频）…" : "Message coach (optional video)…"}
+                    placeholder={zh ? "说明想练什么，可附视频…" : "What to work on + optional video…"}
                     aria-label={zh ? "给网络教练留言" : "Message network coach"}
                     className="h-10 bg-background"
                     disabled={pending || attachBusy}
@@ -1031,12 +1057,18 @@ export function CoachView() {
               className="space-y-2 rounded-lg border border-border bg-card px-3 py-3"
               data-dialog-network-notes="true"
               data-network-video-attach="true"
+              data-offline-qa="true"
             >
-              <p className="text-sm font-semibold">{zh ? "网络教练留言" : "Network coach notes"}</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm font-semibold">{zh ? "向教练离线提问" : "Ask coach offline"}</p>
+              <p className="text-xs text-muted-foreground" data-offline-qa-copy="true">
                 {zh
-                  ? "可发文字或附视频；教练离线回复（非 AI）。"
-                  : "Send text or video; coach replies offline (not AI)."}
+                  ? "随时提问或留言；教练离线回复（非实时、非 AI）。"
+                  : "Ask anytime; coach replies offline (not realtime, not AI)."}
+              </p>
+              <p className="text-xs text-muted-foreground" data-coach-reply-window="true">
+                {zh ? "一般回复时间：" : "Typical reply: "}
+                {(activePersona?.typicalReplyWindow || "").trim() ||
+                  (zh ? "一般 24 小时内回复" : "Usually replies within 24h")}
               </p>
               {board.filter((m) => m.from === "coach" || m.kind === "guidance" || m.kind === "note").length === 0 ? (
                 <EmptyState
@@ -1071,7 +1103,7 @@ export function CoachView() {
                   <Input
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder={zh ? "向网络教练提问或留言（可附视频）…" : "Ask or message (optional video)…"}
+                    placeholder={zh ? "随时提问（教练离线回复）…" : "Ask anytime (coach replies offline)…"}
                     className="h-10 bg-background"
                     disabled={pending || attachBusy}
                   />

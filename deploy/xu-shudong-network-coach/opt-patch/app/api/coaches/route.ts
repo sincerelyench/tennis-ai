@@ -25,6 +25,7 @@ function publicCoach(p: {
   styleTagline?: string;
   specialty?: string;
   achievements?: string;
+  typicalReplyWindow?: string;
   status?: string;
   publishedAt: string | null;
   libraryStrokeCount: number;
@@ -37,6 +38,7 @@ function publicCoach(p: {
     styleTagline: p.styleTagline || "",
     specialty,
     achievements: String(p.achievements || "").trim(),
+    typicalReplyWindow: String(p.typicalReplyWindow || "").trim(),
     status: p.status,
     publishedAt: p.publishedAt,
     libraryStrokeCount: p.libraryStrokeCount,
