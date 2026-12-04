@@ -1,3 +1,7 @@
+# 注意：本文件是分析机 Python/uvicorn 单元。
+# 涨球乐 Next 生产机（8.216.53.29）上的 tennis-ai.service 是 next start，
+# MemoryMax 不要设 infinity；见 deploy/prod-offbox-build/systemd/tennis-ai-memorymax.conf。
+
 [Unit]
 Description=网球挥拍测评
 After=network.target
@@ -13,6 +17,9 @@ Environment=PYTHONUNBUFFERED=1
 Environment=OMP_NUM_THREADS=1
 Environment=MKL_NUM_THREADS=1
 EnvironmentFile=-/opt/tennis-ai/.env
+# 分析进程也设有限上限，避免拖死同机服务（可按机型调整）
+MemoryMax=4G
+MemorySwapMax=0
 
 [Install]
 WantedBy=multi-user.target
