@@ -6,8 +6,11 @@
 
 - HTTPS（Caddy + sslip.io，与 knx 同模式）：https://tennis.47.93.203.28.sslip.io/
 - IP 入口（nginx）：http://47.93.203.28/tennis-ai/
+- 涨球乐网页（Next）：https://yqchen.blog/tennis （主机 `8.216.53.29`，目录 `/opt/tennis-ai`）
 
-服务器目录 `/opt/tennis-ai`。更新：在机器上执行 `deploy/pull.sh`（不覆盖 `.env`、样例视频、模型权重）。
+分析机目录 `/opt/tennis-ai`（Python）。更新分析服务：在机器上执行 `deploy/pull.sh`（不覆盖 `.env`、样例视频、模型权重）。
+
+**涨球乐 Next 生产机禁止本机构建**（ZQ-183）：在其它机器 `npm run build`（`NODE_OPTIONS=--max-old-space-size=1536`），再同步编完的 `.next` 并重启 `tennis-ai`。不要 `rm -rf .next/*`，不要并行构建。详见 `deploy/prod-offbox-build/README.md`。
 
 ## 本地运行
 
