@@ -1,0 +1,14 @@
+ZQ-186 · 教练履历折叠 + 留言弹窗
+
+Web / APK / IPA / 小程序（web-view）同源：
+- 真实网络教练卡片：未展开只显示名字；展开后才见认证/成绩/回复时间
+- 「留言 / 发视频」入口打开弹窗（视频预览、问题内容、发送）
+- 发送仍进既有教练留言 API（/tennis/api/coach/messages），教练后台可见
+- AI 教练即时问答路径不变
+
+小程序：清 web-view 缓存即可；本任务无独立原生页改动。
+APK / IPA：壳层同源 H5，发版时随网页更新即可。
+
+Apply（生产，勿本机 next build）：
+  bash deploy/zq-coach-message-modal/scripts/apply-on-server.sh /opt/tennis-ai
+  # 再异机构建 .next 同步 + restart tennis-ai（见 prod-offbox-build）
