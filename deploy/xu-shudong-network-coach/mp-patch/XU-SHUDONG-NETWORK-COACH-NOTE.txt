@@ -1,0 +1,14 @@
+ZQ-182 · 真实网络教练 许曙东 + 视频/文字离线留言
+
+Web / APK / IPA / 小程序（web-view）同源：
+- 真实网络教练列表出现「许曙东」；名称下认证标签 + 成绩（燕青截图原文）
+- 选用该教练后：球员可发文字与附视频留言；教练账号离线回复（非 AI）
+- AI 教练路径不变（即时问答）
+
+小程序：清 web-view 缓存即可；本任务无独立原生页改动。
+APK / IPA：壳层同源 H5，发版时随网页更新即可。
+
+Apply（生产）：
+  bash deploy/xu-shudong-network-coach/scripts/apply-on-server.sh /opt/tennis-ai
+
+凭证仅写在服务器 backup 目录的 xu-shudong-creds.json（chmod 600），勿贴聊天。
